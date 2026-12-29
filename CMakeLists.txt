@@ -14,6 +14,8 @@ if(TITAN_BUILD_PLUGIN)          # JUCE needs more languages than the core; they 
   endif()
 endif()
 
+# Windows: the finished files need no separately installed Visual C++ runtime.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
