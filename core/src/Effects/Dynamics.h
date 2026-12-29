@@ -1,0 +1,155 @@
+// Dynamics processors: transient designer, band compressor, look-ahead limiter.
+#pragma once
+
+#include "Utilities/Math.h"
+
+#include <vector>
+
+namespace titan
+{
+/** Compares a fast and a slow envelope: their difference marks the attack, the rest is sustain. */
+class TransientShaper
+{
+public:
+    void prepare (double sampleRate)
+    {
+        fast = onePole (0.0008, sampleRate);
+        slow = onePole (0.018, sampleRate);
+        fastRelease = onePole (0.040, sampleRate);
+        slowRelease = onePole (0.260, sampleRate);
+        smoothing = onePole (0.0015, sampleRate);
+        reset();
+    }
+    void reset() { a = b = c = 0.0; gain = 1.0; }
+    double process (double level, double attack, double sustain)
+    {
+        a += (level > a ? fast : fastRelease) * (level - a);
+        b += (level > b ? slow : fastRelease) * (level - b);
+        c += (level > c ? fast : slowRelease) * (level - c);
+        const double reference = std::max (a, 1e-5);
+        const double attackPart  = std::clamp ((a - b) / reference, 0.0, 1.0);
+        const double sustainPart = std::clamp ((c - a) / std::max (c, 1e-5), 0.0, 1.0);
+        const double target = dbToGain (15.0 * attack * attackPart + 15.0 * sustain * sustainPart);
+        gain += smoothing * (target - gain);
+        return gain;
+    }
+
+private:
+    double fast = 0, slow = 0, fastRelease = 0, slowRelease = 0, smoothing = 0;
+    double a = 0, b = 0, c = 0, gain = 1;
+};
+
+/** Feed-forward compressor, soft knee, detector in decibels. */
+class BandCompressor
+{
+public:
+    void reset() { reduction = 0.0; }
+    void set (double thresholdDb, double ratio, double attackMs, double releaseMs, double fs)
+    {
+        threshold = thresholdDb;
+        slope = 1.0 - 1.0 / std::max (1.0, ratio);
+        attack = onePole (attackMs * 0.001, fs);
+        release = onePole (releaseMs * 0.001, fs);
+    }
+    double process (double peak)
+    {
+        constexpr double knee = 6.0;
+        double wanted = 0.0;
+        if (peak > 1e-6)
+        {
+            const double over = gainToDb (peak) - threshold;
+            if (over > 0.5 * knee) wanted = slope * over;
+            else if (over > -0.5 * knee) wanted = slope * (over + 0.5 * knee) * (over + 0.5 * knee) / (2.0 * knee);
+        }
+        reduction += (wanted > reduction ? attack : release) * (wanted - reduction);
+        return reduction > 1e-4 ? dbToGain (-reduction) : 1.0;
+    }
+
+private:
+    double threshold = 0, slope = 0, attack = 1, release = 1, reduction = 0;
+};
+
+/** Brick-wall peak limiter. The gain is the minimum over the look-ahead window, then averaged over the
+    same length, so it always arrives in time: output peaks cannot exceed the ceiling. */
+class LookaheadLimiter
+{
+public:
+    static constexpr double lookaheadSeconds = 0.0015;
+
+    void prepare (double sampleRate)
+    {
+        fs = sampleRate;
+        length = std::max (8, static_cast<int> (lookaheadSeconds * fs));
+        const auto n = static_cast<std::size_t> (length);
+        delay[0].assign (n, 0.0);
+        delay[1].assign (n, 0.0);
+        average.assign (n, 1.0);
+        queueValue.assign (n + 2, 1.0);
+        queueTime.assign (n + 2, 0);
+        reset();
+    }
+    int latency() const { return length; }
+    void reset()
+    {
+        for (auto& d : delay) std::fill (d.begin(), d.end(), 0.0);
+        std::fill (average.begin(), average.end(), 1.0);
+        averageSum = length;
+        head = tail = 0;
+        time = 0;
+        position = 0;
+        smoothed = 1.0;
+    }
+    void set (double releaseMs) { release = onePole (releaseMs * 0.001, fs); }
+
+    /** Delays the input by latency() samples. amount 0..1 blends the gain reduction in. */
+    void process (double& left, double& right, double inputGain, double ceiling, double amount)
+    {
+        const double l = left * inputGain, r = right * inputGain;
+        const double peak = std::max (std::abs (l), std::abs (r));
+        const double needed = peak > ceiling ? ceiling / peak : 1.0;
+
+        // release first (gain can fall at once, rises slowly), then the sliding minimum
+        smoothed = std::min (needed, smoothed + release * (1.0 - smoothed));
+        const int capacity = length + 2;
+        while (head != tail && queueValue[index (tail - 1, capacity)] >= smoothed) tail = static_cast<int> (index (tail - 1, capacity));
+        queueValue[static_cast<std::size_t> (tail)] = smoothed;
+        queueTime[static_cast<std::size_t> (tail)] = time;
+        tail = static_cast<int> (index (tail + 1, capacity));
+        if (time - queueTime[static_cast<std::size_t> (head)] > length) head = static_cast<int> (index (head + 1, capacity));
+        const double minimum = queueValue[static_cast<std::size_t> (head)];
+        ++time;
+
+        const auto at = static_cast<std::size_t> (position);
+        averageSum += minimum - average[at];
+        average[at] = minimum;
+        const double gain = averageSum / length;
+
+        const double outL = delay[0][at], outR = delay[1][at];
+        delay[0][at] = lerp (left, l, amount);
+        delay[1][at] = lerp (right, r, amount);
+        if (++position == length)
+        {
+            position = 0;
+            averageSum = 0.0;                       // recomputed regularly: rounding errors cannot build up
+            for (const double v : average) averageSum += v;
+        }
+        const double applied = lerp (1.0, gain, amount);
+        left = outL * applied;
+        right = outR * applied;
+        if (amount > 0.999)                         // guards the last rounding bit
+        {
+            left = std::clamp (left, -ceiling, ceiling);
+            right = std::clamp (right, -ceiling, ceiling);
+        }
+    }
+
+private:
+    static std::size_t index (int i, int capacity) { return static_cast<std::size_t> ((i + capacity) % capacity); }
+
+    double fs = 48000.0, release = 0.01, smoothed = 1.0, averageSum = 0.0;
+    std::vector<double> delay[2], average, queueValue;
+    std::vector<long long> queueTime;
+    int length = 64, position = 0, head = 0, tail = 0;
+    long long time = 0;
+};
+} // namespace titan

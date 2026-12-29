@@ -1,0 +1,9 @@
+TITAN DRUMS
+Copyright (c) 2026 the owner of the TITAN DRUMS project. All rights reserved.
+
+This is a placeholder chosen because no licence was specified. Replace it with the licence you want
+before publishing the source code.
+
+The JUCE adapter (adapters/juce) uses the JUCE framework, which has its own licence:
+https://juce.com/legal/juce-8-licence/
+The core (core/, tests/, examples/) contains no third-party code.

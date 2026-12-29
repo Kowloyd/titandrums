@@ -1,0 +1,43 @@
+# macOS and Linux. Runs only when started by hand (Actions > other platforms > Run workflow).
+name: other platforms
+on: workflow_dispatch
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS-universal, os: macos-latest, architectures: 'arm64;x86_64' }
+          - { name: Linux-x64, os: ubuntu-latest }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: >
+          sudo apt-get update && sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev
+          libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libgl1-mesa-dev
+      - name: Core and tests (without JUCE)
+        run: |
+          cmake --preset release
+          cmake --build --preset release --parallel
+          ctest --preset release
+      - name: Plugin
+        run: |
+          cmake --preset plugin
+          cmake --build --preset plugin --parallel
+        env:
+          CMAKE_OSX_ARCHITECTURES: ${{ matrix.architectures }}   # ignored outside macOS
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TITAN-DRUMS-${{ matrix.name }}
+          path: |
+            build/plugin/adapters/juce/TitanDrums_artefacts/Release/VST3
+            build/plugin/adapters/juce/TitanDrums_artefacts/Release/AU
+            build/plugin/adapters/juce/TitanDrums_artefacts/Release/Standalone

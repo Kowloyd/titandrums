@@ -1,0 +1,51 @@
+name: windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the core (without JUCE)
+        run: |
+          cmake --preset release
+          cmake --build --preset release --parallel
+      - name: Test the core
+        run: ctest --preset release
+      - name: Build VST3 and Standalone
+        run: |
+          cmake --preset plugin -DTITAN_BUILD_PLUGIN_TESTS=ON
+          cmake --build --preset plugin --parallel --target TitanDrums_VST3 TitanDrums_Standalone
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TITAN-DRUMS-Windows-x64
+          if-no-files-found: error
+          path: |
+            build/plugin/adapters/juce/TitanDrums_artefacts/Release/VST3
+            build/plugin/adapters/juce/TitanDrums_artefacts/Release/Standalone
+      - name: Load the VST3 in a test host and operate the editor
+        run: |
+          cmake --build --preset plugin --parallel --target titan_plugin_host_test titan_editor_test
+          HOST=$(find build/plugin -name titan_plugin_host_test.exe | head -1)
+          EDITOR=$(find build/plugin -name titan_editor_test.exe | head -1)
+          "$HOST" "$PWD/build/plugin/adapters/juce/TitanDrums_artefacts/Release/VST3/TITAN DRUMS.vst3"
+          mkdir -p shots && "$EDITOR" shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-pictures-windows
+          path: shots
