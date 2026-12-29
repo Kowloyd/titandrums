@@ -25,6 +25,18 @@ jobs:
         run: |
           cmake --preset release
           cmake --build --preset release --parallel
+      - name: Find the file that failed
+        if: failure()
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          mkdir obj
+          for /r core\src %%f in (*.cpp) do (
+            cl /nologo /c /O2 /std:c++20 /EHsc /utf-8 /Icore\include /Icore\src /Foobj\ "%%f" >obj\out.txt 2>&1 && echo ok "%%~nxf" || (echo FAILED "%%~nxf" & type obj\out.txt)
+          )
+          dir "%VS%\VC\Tools\Llvm\x64\bin\clang-cl.exe"
+          exit /b 0
       - name: Test the core
         run: ctest --preset release
       - name: Build VST3 and Standalone
