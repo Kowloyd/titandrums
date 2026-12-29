@@ -61,7 +61,7 @@ int main (int argc, char** argv)
     PlayHead head;
     plugin->setPlayHead (&head);
     plugin->prepareToPlay (48000.0, 512);
-    check (plugin->getLatencySamples() == 72, "latency is reported");
+    check (plugin->getLatencySamples() == 240, "latency is reported");
     std::cout << "        " << plugin->getParameters().size() << " parameters, " << plugin->getNumPrograms() << " programs\n";
     check (render (*plugin, head, 40) == 0.0f, "silent while the host is stopped");
     check (render (*plugin, head, 40, 36) > 0.05f, "a MIDI note makes sound");

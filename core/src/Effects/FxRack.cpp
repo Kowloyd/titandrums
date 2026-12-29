@@ -10,6 +10,11 @@ void FxRack::prepare (double sampleRate)
     g = nullptr;                             // the next update() jumps to its values
     HalfBand::coefficients();
     transient.prepare (fs);
+    compressors[0].prepare (0.018, fs);
+    compressors[1].prepare (0.004, fs);
+    compressors[2].prepare (0.001, fs);
+    saturationSplit.set (120.0, fs);
+    tubeSplit.set (120.0, fs);
     saturationLevel.prepare (fs);
     tubeLevel.prepare (fs);
     for (auto& level : distortionLevel) level.prepare (fs);
@@ -28,6 +33,8 @@ void FxRack::prepare (double sampleRate)
 void FxRack::reset()
 {
     transient.reset();
+    saturationSplit.reset();
+    tubeSplit.reset();
     saturationLevel.reset();
     tubeLevel.reset();
     for (auto& level : distortionLevel) level.reset();
@@ -207,18 +214,22 @@ void FxRack::processEffect (int effect, double* l, double* r, const double* send
             break;
 
         // The three waveshapers: dry and wet are mixed at the high rate, so both pass the same filters and
-        // stay in phase. The leveler looks at both channels, otherwise the stereo image would move.
+        // stay in phase. Saturation and tube leave everything below 120 Hz clean (the multiband distortion
+        // has its own low control for that). The leveler looks at both channels, otherwise the stereo image would move.
         case fx::Saturation:
             for (int i = 0; i < n; ++i)
             {
                 const double wet = wetAt (i);
-                const double scale = saturationLevel.process (std::max (std::abs (l[i]), std::abs (r[i])));
+                double low[2], high[2];
+                for (int c = 0; c < 2; ++c)
+                    saturationSplit.split (c, channel[c][i], low[c], high[c]);
+                const double scale = saturationLevel.process (std::max (std::abs (high[0]), std::abs (high[1])));
                 const double in = satGain * scale, out = satMakeup * DriveLeveler::restore (scale);
                 for (int c = 0; c < 2; ++c)
                 {
-                    const double y = saturation[c].process (channel[c][i], [&] (double x) { return lerp (x, std::tanh (x * in) * out, wet); });
+                    const double y = saturation[c].process (high[c], [&] (double x) { return lerp (x, std::tanh (x * in) * out, wet); });
                     satLowpass[c] += satCoefficient * (y - satLowpass[c]);
-                    channel[c][i] = lerp (y, satLowpass[c], wet);
+                    channel[c][i] = low[c] + lerp (y, satLowpass[c], wet);
                 }
             }
             break;
@@ -229,14 +240,17 @@ void FxRack::processEffect (int effect, double* l, double* r, const double* send
             for (int i = 0; i < n; ++i)
             {
                 const double wet = wetAt (i);
-                const double scale = tubeLevel.process (std::max (std::abs (l[i]), std::abs (r[i])));
+                double low[2], high[2];
+                for (int c = 0; c < 2; ++c)
+                    tubeSplit.split (c, channel[c][i], low[c], high[c]);
+                const double scale = tubeLevel.process (std::max (std::abs (high[0]), std::abs (high[1])));
                 const double in = tubeGain * scale, out = tubeMakeup * DriveLeveler::restore (scale);
                 for (int c = 0; c < 2; ++c)
                 {
                     // Bias moves the working point: positive and negative halves clip differently (even harmonics).
-                    const double y = tube[c].process (channel[c][i], [&] (double x) { return lerp (x, (std::tanh (x * in + tubeBias) - centre) * out, wet); });
+                    const double y = tube[c].process (high[c], [&] (double x) { return lerp (x, (std::tanh (x * in + tubeBias) - centre) * out, wet); });
                     tubeDc[c] += tubeDcCoefficient * (y - tubeDc[c]);
-                    channel[c][i] = y - tubeDc[c] * wet;
+                    channel[c][i] = low[c] + y - tubeDc[c] * wet;
                 }
             }
             break;

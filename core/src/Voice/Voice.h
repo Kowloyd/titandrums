@@ -83,6 +83,8 @@ private:
     Ramp sendGain[4];
     SvfCoefficients filterCoefficients;
     Svf filters[4];
+    SvfCoefficients driveCrossover;
+    Svf driveSplit[4];
 
     double fs = 48000.0;
     double hitForce = 0.0, hitGain = 0.0, hitPitch = 0.0;

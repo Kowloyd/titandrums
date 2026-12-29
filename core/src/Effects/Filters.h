@@ -81,6 +81,25 @@ struct Biquad
     }
 };
 
+/** Two phase-aligned bands (Linkwitz-Riley, 24 dB/oct). low + high is an all-pass of the input. */
+class TwoBandSplitter
+{
+public:
+    void reset() { for (auto& channel : state) for (auto& f : channel) f.reset(); }
+    void set (double frequency, double fs) { crossover.set (frequency, (2.0 - std::numbers::sqrt2) / 1.92, fs); }
+    void split (int channel, double x, double& low, double& high)
+    {
+        auto& f = state[channel];
+        const auto a = f[0].process (crossover, x);
+        low = f[1].process (crossover, a.low).low;
+        high = f[2].process (crossover, a.high).high;
+    }
+
+private:
+    SvfCoefficients crossover;
+    Svf state[2][3];
+};
+
 /** Three phase-aligned bands (Linkwitz-Riley, 24 dB/oct). low + mid + high is an all-pass of the input. */
 class ThreeBandSplitter
 {

@@ -9,7 +9,7 @@ The sound engine is a standalone C++20 library without any dependency. JUCE is o
 core/            the instrument: synthesis, voices, modulation, sequencer, effects, presets (no JUCE, no OS code)
 adapters/juce/   VST3 / AU / Standalone wrapper and the plugin window
 gui/             pages, controls and theme (JUCE graphics, independent of the plugin wrapper)
-tests/           79 automated tests for the core
+tests/           80 automated tests for the core
 examples/        offline WAV renderer, CPU benchmark
 assets/presets/  the 40 factory presets as JSON
 docs/            architecture, API and MIDI reference

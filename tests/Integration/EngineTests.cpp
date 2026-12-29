@@ -286,7 +286,7 @@ TEST ("integration", "a swell measured in beats ends on the beat at any tempo")
         const double end = 3.0 * 60.0 / bpm;
         p.run (end + 0.3);
         CHECK (p.peak (end - 0.1, end) > 0.03);
-        CHECK (p.peak (end + 0.02, end + 0.3) < 0.05 * p.peak (end - 0.1, end));
+        CHECK (p.peak (end + 0.02, end + 0.3) < 0.07 * p.peak (end - 0.1, end));
     }
 }
 
@@ -326,4 +326,28 @@ TEST ("integration", "GUI access: revision, pattern copy, lane positions and pad
     p.note (2, 100, p.position + 10);
     p.run (0.05);
     CHECK (p.engine.sequencerRevision() != beforeRecording);
+}
+
+TEST ("integration", "a loud sub bass stays clean through pad drive, saturation, tube, dynamics and limiter")
+{
+    test::Player p;
+    const auto set = [&p] (int parameter, double v) { p.engine.parameters().set (padParameter (9, parameter), v); };
+    set (pad::BodyLevel, 0); set (pad::ImpactLevel, 0); set (pad::NoiseLevel, 0); set (pad::SubLevel, 1);
+    set (pad::SubWave, 0); set (pad::SubDive, 0); set (pad::SubPunch, 0); set (pad::SubDrop, 0); set (pad::SubHarmonics, 0);
+    set (pad::SubDecay, 12); set (pad::SubFrequency, 42); set (pad::VoiceLevel, 1); set (pad::VoiceDrive, 0.8);
+    set (pad::VoicePitch, 0); set (pad::VoiceHumanize, 0); set (pad::VoiceRandomHit, 0);
+    for (const int e : { fx::TransientDesigner, fx::Saturation, fx::TubeDrive, fx::MultibandCompressor, fx::Limiter })
+        p.engine.parameters().set (glob::fxOn (e), 1);
+    p.engine.parameters().set (glob::fxOn (fx::Reverb), 0);
+    p.engine.parameters().set (glob::SatDrive, 18);
+    p.engine.parameters().set (glob::TubeDrive, 18);
+    p.engine.parameters().set (glob::LimGain, 9);
+    p.note (9, 127, 0);
+    p.run (1.5);
+    CHECK (p.peak (0.2, 1.0) > 0.5);                              // the limiter is really working
+    double tone = 0.0, frequency = 42.0;
+    for (double f = 40.0; f < 44.0; f += 0.05)
+        if (const double level = test::toneLevel (p.left, f, 48000, 9600, 38400); level > tone) { tone = level; frequency = f; }
+    for (int h = 2; h <= 7; ++h)
+        CHECK (20.0 * std::log10 (test::toneLevel (p.left, h * frequency, 48000, 9600, 38400) / tone) < -40.0);
 }

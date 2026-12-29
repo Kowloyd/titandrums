@@ -11,7 +11,7 @@
   "fill.intensity":0.7,
   "fx.compressor.attack":12,
   "fx.compressor.highThreshold":-24,
-  "fx.compressor.lowThreshold":-18,
+  "fx.compressor.lowThreshold":-12,
   "fx.compressor.makeup":3,
   "fx.compressor.midThreshold":-20,
   "fx.compressor.mix":1,

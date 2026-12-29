@@ -14,6 +14,14 @@ inline double saturate (double x, double amount, double makeup)
 {
     return lerp (x, std::tanh (driveGain (amount) * x) * makeup, std::min (1.0, 4.0 * amount));
 }
+
+/** Distorts only what lies above the bass. A clipped fundamental sounds like a broken speaker, clipped
+    overtones sound like an aggressive drum. low - high of a critically damped filter is an all-pass. */
+inline double saturateAboveBass (Svf& split, const SvfCoefficients& crossover, double x, double amount, double makeup)
+{
+    const auto band = split.process (crossover, x);
+    return lerp (x, band.low - saturate (band.high, amount, makeup), std::min (1.0, 8.0 * amount));
+}
 } // namespace
 
 void Voice::prepare (double sampleRate)
@@ -77,6 +85,9 @@ void Voice::start (const VoiceTrigger& t, PerformanceState& state, std::uint64_t
 
     for (auto& f : filters)
         f.reset();
+    for (auto& f : driveSplit)
+        f.reset();
+    driveCrossover.set (140.0, 0.0, fs);
     body.start (effective.data(), hitSeed);
     sub.start (effective.data(), state.subPhase[static_cast<std::size_t> (trigger.pad)]);
     noise.start (effective.data(), random);
@@ -268,13 +279,16 @@ void Voice::render (PerformanceState& state, VoiceBus& bus, int offset, int numS
             double out[2], send[2];
             for (int ch = 0; ch < 2; ++ch)
             {
-                double dry = b[ch] + c + s[ch] + z[ch];
-                double wet = b[ch] * sb + c * si + s[ch] * ss + z[ch] * sn;
+                // The sub engine has its own distortion control and stays out of this one.
+                double dry = b[ch] + c + z[ch];
+                double wet = b[ch] * sb + c * si + z[ch] * sn;
                 if (amount > 1e-4)
                 {
-                    dry = saturate (dry, amount, makeup);
-                    wet = saturate (wet, amount, makeup);
+                    dry = saturateAboveBass (driveSplit[ch], driveCrossover, dry, amount, makeup);
+                    wet = saturateAboveBass (driveSplit[2 + ch], driveCrossover, wet, amount, makeup);
                 }
+                dry += s[ch];
+                wet += s[ch] * ss;
                 out[ch] = filters[ch].process (filterCoefficients, dry).low * pan[ch];
                 send[ch] = filters[2 + ch].process (filterCoefficients, wet).low * pan[ch];
             }

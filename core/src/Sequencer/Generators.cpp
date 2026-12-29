@@ -327,8 +327,11 @@ void generateCinematic (Pattern& p, CinematicAlgorithm algorithm, const Generato
                 putSwell (p, std::max (0, impact - 12), std::min (12, impact), 0.9);
             for (int i = impact / 2; i < impact; i += 2)
                 if (chance (i, 5, g.density)) put (p, WarDrum, i, loud * lerp (0.25, 0.8, static_cast<double> (i) / std::max (1, impact)));
-            for (const int lane : { static_cast<int> (HybridImpact), static_cast<int> (SubImpact), static_cast<int> (BoomPad), static_cast<int> (GranCassa) })
-                put (p, lane, impact, 1.0, 1, true);
+            // One bass carries the impact, the others support it. Four full-level subs only cancel and overload.
+            put (p, HybridImpact, impact, 1.0, 1, true);
+            put (p, SubImpact, impact, 0.75);
+            put (p, BoomPad, impact, 0.6);
+            put (p, GranCassa, impact, 0.55);
             break;
         }
         case CinematicAlgorithm::DoubleHit:

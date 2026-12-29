@@ -7,6 +7,32 @@
 
 namespace titan
 {
+/** Holds a peak for longer than half a period of the lowest bass. Detectors behind it see the loudness of a
+    40 Hz tone instead of its waveform; without it they turn the gain up and down inside every cycle, which
+    is audible as distortion. */
+class PeakHold
+{
+public:
+    void prepare (double seconds, double sampleRate)
+    {
+        length = static_cast<int> (seconds * sampleRate);
+        decay = std::exp (-1.0 / (0.020 * sampleRate));
+        reset();
+    }
+    void reset() { value = 0.0; remaining = 0; }
+    double process (double x)
+    {
+        if (x >= value)          { value = x; remaining = length; }
+        else if (remaining > 0)  --remaining;
+        else                     value = std::max (x, value * decay);
+        return value;
+    }
+
+private:
+    double value = 0.0, decay = 0.0;
+    int length = 0, remaining = 0;
+};
+
 /** Keeps the amount of distortion steady. Several drums at once can arrive far above the level a
     waveshaper was set up for; it would then clip them like an overloaded input. This follower returns the
     factor (at most 1) by which the shaper input has to be lowered. Quieter material is not touched. */
@@ -46,11 +72,13 @@ public:
         fastRelease = onePole (0.040, sampleRate);
         slowRelease = onePole (0.260, sampleRate);
         smoothing = onePole (0.0015, sampleRate);
+        hold.prepare (0.018, sampleRate);
         reset();
     }
-    void reset() { a = b = c = 0.0; gain = 1.0; }
+    void reset() { a = b = c = 0.0; gain = 1.0; hold.reset(); }
     double process (double level, double attack, double sustain)
     {
+        level = hold.process (level);
         a += (level > a ? fast : fastRelease) * (level - a);
         b += (level > b ? slow : fastRelease) * (level - b);
         c += (level > c ? fast : slowRelease) * (level - c);
@@ -65,13 +93,15 @@ public:
 private:
     double fast = 0, slow = 0, fastRelease = 0, slowRelease = 0, smoothing = 0;
     double a = 0, b = 0, c = 0, gain = 1;
+    PeakHold hold;
 };
 
 /** Feed-forward compressor, soft knee, detector in decibels. */
 class BandCompressor
 {
 public:
-    void reset() { reduction = 0.0; }
+    void prepare (double holdSeconds, double fs) { hold.prepare (holdSeconds, fs); reset(); }
+    void reset() { reduction = 0.0; hold.reset(); }
     void set (double thresholdDb, double ratio, double attackMs, double releaseMs, double fs)
     {
         threshold = thresholdDb;
@@ -82,6 +112,7 @@ public:
     double process (double peak)
     {
         constexpr double knee = 6.0;
+        peak = hold.process (peak);
         double wanted = 0.0;
         if (peak > 1e-6)
         {
@@ -95,6 +126,7 @@ public:
 
 private:
     double threshold = 0, slope = 0, attack = 1, release = 1, reduction = 0;
+    PeakHold hold;
 };
 
 /** Brick-wall peak limiter. The gain is the minimum over the look-ahead window, then averaged over the
@@ -102,11 +134,12 @@ private:
 class LookaheadLimiter
 {
 public:
-    static constexpr double lookaheadSeconds = 0.0015;
+    static constexpr double lookaheadSeconds = 0.005; // a shorter one flattens the first bass wave
 
     void prepare (double sampleRate)
     {
         fs = sampleRate;
+        holdLength = static_cast<int> (0.018 * fs);
         length = std::max (8, static_cast<int> (lookaheadSeconds * fs));
         const auto n = static_cast<std::size_t> (length);
         delay[0].assign (n, 0.0);
@@ -126,6 +159,7 @@ public:
         time = 0;
         position = 0;
         smoothed = 1.0;
+        holding = 0;
     }
     void set (double releaseMs) { release = onePole (releaseMs * 0.001, fs); }
 
@@ -137,7 +171,10 @@ public:
         const double needed = peak > ceiling ? ceiling / peak : 1.0;
 
         // release first (gain can fall at once, rises slowly), then the sliding minimum
-        smoothed = std::min (needed, smoothed + release * (1.0 - smoothed));
+        // and the gain rests for 18 ms after a peak: it must not breathe inside a bass wave
+        if (needed <= smoothed)      { smoothed = needed; holding = holdLength; }
+        else if (holding > 0)        --holding;
+        else                         smoothed = std::min (needed, smoothed + release * (1.0 - smoothed));
         const int capacity = length + 2;
         while (head != tail && queueValue[index (tail - 1, capacity)] >= smoothed) tail = static_cast<int> (index (tail - 1, capacity));
         queueValue[static_cast<std::size_t> (tail)] = smoothed;
@@ -177,6 +214,7 @@ private:
     double fs = 48000.0, release = 0.01, smoothed = 1.0, averageSum = 0.0;
     std::vector<double> delay[2], average, queueValue;
     std::vector<long long> queueTime;
+    int holdLength = 0, holding = 0;
     int length = 64, position = 0, head = 0, tail = 0;
     long long time = 0;
 };
