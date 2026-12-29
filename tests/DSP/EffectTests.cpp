@@ -227,3 +227,22 @@ TEST ("dsp", "effect order and parallel path change the result without clicks")
     for (int i = 0; i < fx::Count; ++i) r[glob::fxOrder (i)] = 3;
     CHECK_NEAR (test::rms (r.run (sine (200, 0.5, 0.2)), 4800), 0.5 / std::sqrt (2.0), 0.01);
 }
+
+TEST ("dsp", "distortion depends on the drive, not on how many drums arrive at once")
+{
+    for (const int effect : { fx::Saturation, fx::TubeDrive, fx::MultibandDistortion })
+    {
+        const auto measure = [effect] (double level)
+        {
+            Rack r;
+            r.on (effect);
+            r[glob::SatDrive] = r[glob::TubeDrive] = r[glob::MbdLow] = 9;
+            const auto out = r.run (sine (40, level, 1.0));
+            const double tone = test::toneLevel (out, 40, 48000, 24000);
+            return std::pair { toDb (test::toneLevel (out, 120, 48000, 24000) / tone), toDb (tone) };
+        };
+        const auto normal = measure (0.5), stacked = measure (2.0);         // four times the level: +12 dB
+        CHECK_NEAR (stacked.first, normal.first, 1.0);                      // same colour ...
+        CHECK_NEAR (stacked.second - normal.second, 6.0, 1.0);              // ... and still a bigger hit
+    }
+}

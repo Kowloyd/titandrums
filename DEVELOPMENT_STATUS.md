@@ -22,8 +22,8 @@ Version 0.1.0, 29 December 2026
 
 On Linux x64:
 
-* GCC 13, clean Release build without warnings: 78 of 78 tests pass. Clang 18 compiles the core without warnings.
-* Address and undefined behaviour sanitizer (GCC): all 78 tests, no report.
+* GCC 13, clean Release build without warnings: 79 of 79 tests pass. Clang 18 compiles the core without warnings.
+* Address and undefined behaviour sanitizer (GCC): all 79 tests, no report.
 * Thread sanitizer (GCC): the 6 realtime tests, including concurrent editing, preset loading and audio. No report.
 * Allocation detector: 3000 blocks with notes, patterns, rolls, preset changes: no allocation or release in `process()`.
 * VST3 built with JUCE 8.0.12, loaded by `titan_plugin_host_test`: scan, instantiation, sound, host sync, latency and
@@ -34,7 +34,7 @@ On Linux x64:
 
 On Windows x64 (GitHub runner, Visual Studio 2026, MSVC 19.52):
 
-* All 78 core tests pass. VST3 and Standalone build.
+* All 79 core tests pass. VST3 and Standalone build.
 * `titan_plugin_host_test` loads the finished VST3 and `titan_editor_test` operates the editor: both pass.
 * The Standalone was built but not started. MSVC 19.52 crashes on one loop of `BodyEngine.cpp`; the code avoids it.
 

@@ -7,6 +7,34 @@
 
 namespace titan
 {
+/** Keeps the amount of distortion steady. Several drums at once can arrive far above the level a
+    waveshaper was set up for; it would then clip them like an overloaded input. This follower returns the
+    factor (at most 1) by which the shaper input has to be lowered. Quieter material is not touched. */
+class DriveLeveler
+{
+public:
+    static constexpr double reference = 0.5;        // -6 dBFS: up to here the drive control acts unchanged
+
+    void prepare (double sampleRate)
+    {
+        decay = std::exp (-1.0 / (0.25 * sampleRate));      // slower than the period of a sub bass
+        smoothing = onePole (0.0008, sampleRate);
+        reset();
+    }
+    void reset() { envelope = 0.0; scale = 1.0; }
+    double process (double peak)
+    {
+        envelope = std::max (peak, envelope * decay);
+        scale += smoothing * (std::min (1.0, reference / std::max (envelope, 1e-9)) - scale);
+        return scale;
+    }
+    /** Gain after the shaper: half of the level difference (in dB) comes back, so big hits stay big. */
+    static double restore (double scaleUsed) { return 1.0 / std::sqrt (scaleUsed); }
+
+private:
+    double decay = 0.0, smoothing = 1.0, envelope = 0.0, scale = 1.0;
+};
+
 /** Compares a fast and a slow envelope: their difference marks the attack, the rest is sustain. */
 class TransientShaper
 {

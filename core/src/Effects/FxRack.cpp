@@ -10,6 +10,9 @@ void FxRack::prepare (double sampleRate)
     g = nullptr;                             // the next update() jumps to its values
     HalfBand::coefficients();
     transient.prepare (fs);
+    saturationLevel.prepare (fs);
+    tubeLevel.prepare (fs);
+    for (auto& level : distortionLevel) level.prepare (fs);
     reverb.prepare (fs);
     limiter.prepare (fs);
     tubeDcCoefficient = 1.0 - std::exp (-kTwoPi * 12.0 / fs);
@@ -25,6 +28,9 @@ void FxRack::prepare (double sampleRate)
 void FxRack::reset()
 {
     transient.reset();
+    saturationLevel.reset();
+    tubeLevel.reset();
+    for (auto& level : distortionLevel) level.reset();
     for (int c = 0; c < 2; ++c)
     {
         saturation[c].reset();
@@ -200,49 +206,59 @@ void FxRack::processEffect (int effect, double* l, double* r, const double* send
             }
             break;
 
+        // The three waveshapers: dry and wet are mixed at the high rate, so both pass the same filters and
+        // stay in phase. The leveler looks at both channels, otherwise the stereo image would move.
         case fx::Saturation:
-            for (int c = 0; c < 2; ++c)
-                for (int i = 0; i < n; ++i)
+            for (int i = 0; i < n; ++i)
+            {
+                const double wet = wetAt (i);
+                const double scale = saturationLevel.process (std::max (std::abs (l[i]), std::abs (r[i])));
+                const double in = satGain * scale, out = satMakeup * DriveLeveler::restore (scale);
+                for (int c = 0; c < 2; ++c)
                 {
-                    const double wet = wetAt (i);
-                    // dry and wet are mixed at the high rate, so both pass the same filters and stay in phase
-                    const double y = saturation[c].process (channel[c][i], [&] (double x) { return lerp (x, std::tanh (x * satGain) * satMakeup, wet); });
+                    const double y = saturation[c].process (channel[c][i], [&] (double x) { return lerp (x, std::tanh (x * in) * out, wet); });
                     satLowpass[c] += satCoefficient * (y - satLowpass[c]);
                     channel[c][i] = lerp (y, satLowpass[c], wet);
                 }
+            }
             break;
 
         case fx::TubeDrive:
         {
             const double centre = std::tanh (tubeBias);
-            for (int c = 0; c < 2; ++c)
-                for (int i = 0; i < n; ++i)
+            for (int i = 0; i < n; ++i)
+            {
+                const double wet = wetAt (i);
+                const double scale = tubeLevel.process (std::max (std::abs (l[i]), std::abs (r[i])));
+                const double in = tubeGain * scale, out = tubeMakeup * DriveLeveler::restore (scale);
+                for (int c = 0; c < 2; ++c)
                 {
-                    const double wet = wetAt (i);
                     // Bias moves the working point: positive and negative halves clip differently (even harmonics).
-                    const double y = tube[c].process (channel[c][i], [&] (double x)
-                    {
-                        const double v = std::tanh (x * tubeGain + tubeBias) - centre;
-                        return lerp (x, v * tubeMakeup, wet);
-                    });
+                    const double y = tube[c].process (channel[c][i], [&] (double x) { return lerp (x, (std::tanh (x * in + tubeBias) - centre) * out, wet); });
                     tubeDc[c] += tubeDcCoefficient * (y - tubeDc[c]);
                     channel[c][i] = y - tubeDc[c] * wet;
                 }
+            }
             break;
         }
 
         case fx::MultibandDistortion:
-            for (int c = 0; c < 2; ++c)
-                for (int i = 0; i < n; ++i)
+            for (int i = 0; i < n; ++i)
+            {
+                const double wet = wetAt (i);
+                double band[2][3], total[2] = { 0.0, 0.0 };
+                distortionBands.split (0, l[i], band[0]);
+                distortionBands.split (1, r[i], band[1]);
+                for (int b = 0; b < 3; ++b)
                 {
-                    double band[3];
-                    distortionBands.split (c, channel[c][i], band);
-                    const double wet = wetAt (i);
-                    double total = 0.0;
-                    for (int b = 0; b < 3; ++b)
-                        total += distortion[c][b].process (band[b], [&] (double x) { return lerp (x, std::tanh (x * mbdGain[b]) * mbdMakeup[b], wet); });
-                    channel[c][i] = total;
+                    const double scale = distortionLevel[b].process (std::max (std::abs (band[0][b]), std::abs (band[1][b])));
+                    const double in = mbdGain[b] * scale, out = mbdMakeup[b] * DriveLeveler::restore (scale);
+                    for (int c = 0; c < 2; ++c)
+                        total[c] += distortion[c][b].process (band[c][b], [&] (double x) { return lerp (x, std::tanh (x * in) * out, wet); });
                 }
+                l[i] = total[0];
+                r[i] = total[1];
+            }
             break;
 
         case fx::BitCrusher:

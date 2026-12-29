@@ -124,7 +124,7 @@ const Spec specs[] = {
     { "Romantic Bass Drum",  "Orchestral Drums",    2, -2.0, 1.20, 1.30, 0.00, -0.05, 0.00,-0.20,  0.9, 0.5, 0.00,  1.0, 0.0, 0.60, 0.80, 3.0,  0.60, 0,                   CA::SlowWarDrums,            60, 0.60, 0.30, 0.20 },
     { "Chamber Skins",       "Orchestral Drums",    7,  1.0, 0.90, 0.80, 0.00,  0.10, 0.00,-0.05,  0.5, 0.7, 0.00,  0.8, 0.0, 0.30, 0.35, 1.3,  0.35, Eq,                  CA::IrregularPercussion,    104, 0.55, 0.50, 0.50 },
 
-    { "Colossus Falls",      "Massive Impacts",     4, -3.0, 1.30, 1.50, 0.05, -0.05, 0.05, 0.10,  1.4, 1.3, 0.04,  0.6, 0.7, 0.45, 0.90, 4.5,  0.65, Trans | Sat | Comp,  CA::MassiveFinalImpact,      80, 1.00, 0.60, 0.50 },
+    { "Colossus Falls",      "Massive Impacts",     4, -3.0, 1.30, 1.50, 0.05, -0.05, 0.05, 0.10,  1.4, 1.3, 0.00,  0.6, 0.7, 0.45, 0.90, 4.5,  0.65, Trans | Sat | Comp,  CA::MassiveFinalImpact,      80, 1.00, 0.60, 0.50 },
     { "World Ender",         "Massive Impacts",    13, -5.0, 1.35, 1.80, 0.10, -0.05, 0.10, 0.10,  1.5, 1.4, 0.20,  0.8, 1.0, 0.50, 1.00, 6.5,  0.70, Tube | Mbd | Comp,   CA::MassiveFinalImpact,      70, 1.00, 0.70, 0.60 },
     { "Granite Double",      "Massive Impacts",    11, -2.0, 1.20, 1.10, 0.00,  0.05, 0.00, 0.10,  1.2, 1.1, 0.10,  0.3, 0.5, 0.35, 0.70, 2.6,  0.50, Trans | Sat | Comp,  CA::DoubleHit,               88, 0.95, 0.55, 0.45 },
     { "Seismic Gate",        "Massive Impacts",     9, -3.0, 1.15, 0.90, 0.00,  0.10, 0.00, 0.05,  1.5, 0.9, 0.15,  0.5, 0.8, 0.40, 0.55, 1.6,  0.45, Trans | Tube | Comp, CA::DoubleHit,               96, 0.95, 0.70, 0.65 },
@@ -146,7 +146,7 @@ const Spec specs[] = {
 
     { "Night Siege",         "Dark Trailer",        5, -2.0, 1.15, 1.00, 0.05,  0.00, 0.05, 0.10,  1.3, 1.3, 0.18,  0.7, 0.8, 0.45, 0.70, 2.6,  0.50, Trans | Mbd | Comp,  CA::TrailerBuild,           100, 0.95, 0.70, 0.60 },
     { "Dread Engine",        "Dark Trailer",       10, -4.0, 1.20, 0.95, 0.15,  0.00, 0.15, 0.10,  1.3, 1.5, 0.25,  1.0, 1.0, 0.50, 0.65, 2.4,  0.45, Tube | Mbd | Comp,   CA::RhythmicStutter,         92, 0.95, 0.65, 0.60 },
-    { "Obsidian Trailer",    "Dark Trailer",        4, -3.0, 1.25, 1.20, 0.05, -0.03, 0.05, 0.10,  1.4, 1.2, 0.15,  0.8, 0.7, 0.40, 0.85, 3.6,  0.60, Trans | Sat | Comp,  CA::EpicCrescendo,           90, 1.00, 0.70, 0.70 },
+    { "Obsidian Trailer",    "Dark Trailer",        4, -3.0, 1.25, 1.20, 0.05, -0.03, 0.05, 0.10,  1.4, 1.2, 0.04,  0.8, 0.7, 0.40, 0.85, 3.6,  0.60, Trans | Sat | Comp,  CA::EpicCrescendo,           90, 1.00, 0.70, 0.70 },
     { "Last Transmission",   "Dark Trailer",       12, -5.0, 1.20, 1.30, 0.20,  0.00, 0.20, 0.00,  1.1, 1.6, 0.15,  1.0, 0.9, 0.55, 0.90, 5.0,  0.60, Crush | Comp,        CA::MassiveFinalImpact,      74, 0.95, 0.55, 0.55 },
 
     { "Broken Physics",      "Experimental",       14,  3.0, 0.80, 1.20, 0.30, -0.05, 0.60, 0.10,  0.8, 1.4, 0.10,  1.0, 1.0, 0.50, 0.60, 2.6,  0.45, Crush,               CA::ExperimentalSequence,   106, 0.80, 0.60, 0.90 },
@@ -260,7 +260,7 @@ TitanPreset makeFactoryPreset (int index)
     set (p, glob::EqLowGain, 2.5);
     set (p, glob::EqMid1Gain, -2.5);
     set (p, glob::EqHighGain, 1.5);
-    set (p, glob::SatDrive, 5.0 + 5.0 * s.intensity);
+    set (p, glob::SatDrive, 3.0 + 4.0 * s.intensity);
     set (p, glob::CrushBits, 8.0 + 4.0 * (1.0 - s.complexity));
     set (p, glob::CrushRate, 14000.0);
     set (p, glob::fxMix (fx::BitCrusher), 0.55);

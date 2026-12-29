@@ -52,7 +52,8 @@ become unstable. Three cavity modes model body size and depth. Loud hits raise t
 interpolated. The offsets themselves are parameters, so the identities can be edited and are stored in presets.
 
 **Effects.** Free order, each with on, mix and path (serial or parallel). Saturation, tube and multiband distortion run at
-twice the sample rate, nothing else does. The limiter's 1.5 ms look-ahead is the only latency and is constant.
+twice the sample rate, nothing else does. A leveler in front of them lowers signals above -6 dBFS and returns half of the
+difference afterwards, so the drive control sets the amount of distortion, not the number of simultaneous drums. The limiter's 1.5 ms look-ahead is the only latency and is constant.
 
 ## 4. Parameter priority
 

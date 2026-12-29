@@ -43,6 +43,7 @@ private:
     std::array<Ramp, fx::Count> amount {};   // on * mix, click free
 
     TransientShaper transient;
+    DriveLeveler saturationLevel, tubeLevel, distortionLevel[3];
     Oversampled saturation[2], tube[2], distortion[2][3];
     double satLowpass[2] {}, satCoefficient = 1.0, tubeDc[2] {}, tubeDcCoefficient = 0.001;
     ThreeBandSplitter distortionBands, compressorBands;
