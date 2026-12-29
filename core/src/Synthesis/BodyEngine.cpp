@@ -175,10 +175,8 @@ void BodyEngine::update (const double* p, double pitchRatio, double decayScale, 
 
 void BodyEngine::render (const double* excitation, double* left, double* right, int numSamples)
 {
-    const Vec4 zero {};
-    Vec4 sumLeft[32], sumRight[32];
-    for (int n = 0; n < numSamples; ++n)
-        sumLeft[n] = sumRight[n] = zero;
+    // Initialised here on purpose: MSVC 19.52 crashes (C1001) on a loop that assigns zero to both arrays.
+    Vec4 sumLeft[32] {}, sumRight[32] {};
 
     // Each mode is a decaying rotation in the complex plane: exact frequency, no coefficient drift.
     for (std::size_t g = 0; g < static_cast<std::size_t> (numGroups); ++g)
