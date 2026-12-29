@@ -297,6 +297,8 @@ TitanPreset makeFactoryPreset (int index)
     }
     if (s.pattern == CA::EpicCrescendo || s.pattern == CA::TrailerBuild)
         route (p, 6, 14, 19, 0.25, 0);                  // sequencer position -> reverb: builds open up
+    if (std::string_view (s.name) == "Colossus Falls")  // the swell announces the impact, it must not cover it
+        setPad (p, 12, pad::VoiceLevel, 0.2);
     if (index == 31)                                    // Infinite Membrane lives up to its name on two pads
         for (const int padIndex : { 0, 8 })
         {

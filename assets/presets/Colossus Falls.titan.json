@@ -1951,7 +1951,7 @@
   "pad13.voice.freeze":0,
   "pad13.voice.hitPositionMod":0,
   "pad13.voice.infinite":0,
-  "pad13.voice.level":0.8,
+  "pad13.voice.level":0.2,
   "pad13.voice.microVariation":0.15,
   "pad13.voice.midiNote":48,
   "pad13.voice.multiStrike":1,
